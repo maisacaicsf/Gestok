@@ -150,7 +150,8 @@
         ".gk-actions{position:absolute;right:6px;top:50%;margin-top:-15px;display:flex;gap:4px}" +
         ".gk-btn{width:30px;height:30px;border:0;border-radius:8px;background:transparent;color:#64748b;cursor:pointer;display:flex;align-items:center;justify-content:center;font-size:18px;line-height:1;padding:0}" +
         ".gk-btn:hover{background:#eef2f7;color:#1e293b}" +
-        ".gk-btn.gk-lupa{background:var(--gk-primaria-clara,#eef3fd);color:var(--gk-primaria-escura2,#3155a5)}" +
+        ".gk-btn.gk-lupa,.gk-btn.gk-camera{background:var(--gk-primaria-clara,#eef3fd);color:var(--gk-primaria-escura2,#3155a5)}" +
+        ".gk-picker.gk-cam .gk-field input.gk-input{padding-right:116px}" +
         ".gk-btn.gk-lupa:hover{background:#dfe9fb}" +
         ".gk-btn svg{width:16px;height:16px}" +
         ".gk-drop{position:absolute;z-index:60;left:0;right:0;top:calc(100% + 6px);background:#fff;border:1px solid #e1e7ef;border-radius:12px;box-shadow:0 18px 40px rgba(15,23,42,.14);overflow:hidden}" +
@@ -218,7 +219,9 @@
 
     var caixa = document.createElement("div");
 
-    caixa.className = "gk-picker";
+    var temCamera = !!(cfg.camera && window.GestokScanner && window.GestokScanner.disponivel());
+
+    caixa.className = "gk-picker" + (temCamera ? " gk-cam" : "");
 
     caixa.innerHTML =
         '<div class="gk-field">' +
@@ -227,6 +230,7 @@
                 'placeholder="' + cfg.placeholder + '" aria-label="Buscar produto">' +
             '<div class="gk-actions">' +
                 '<button type="button" class="gk-btn gk-limpar" title="Limpar produto" hidden>×</button>' +
+                (temCamera ? '<button type="button" class="gk-btn gk-camera" title="Ler código pela câmera" aria-label="Ler código pela câmera">' + window.GestokScanner.icone + '</button>' : '') +
                 '<button type="button" class="gk-btn gk-lupa" title="Ver todos os produtos">' + ICONE_LUPA + '</button>' +
             '</div>' +
         '</div>' +
@@ -244,8 +248,70 @@
     var campo = caixa.querySelector(".gk-input");
     var botaoLimpar = caixa.querySelector(".gk-limpar");
     var botaoLupa = caixa.querySelector(".gk-lupa");
+    var botaoCamera = caixa.querySelector(".gk-camera");
     var drop = caixa.querySelector(".gk-drop");
     var chips = caixa.querySelector(".gk-chips");
+
+    /* ---------- leitura pela câmera ---------- */
+
+    function mesmoCodigo(a, b) {
+
+        a = norm(a);
+        b = norm(b);
+
+        if (!a || !b) {
+            return false;
+        }
+
+        if (a === b) {
+            return true;
+        }
+
+        /* leitores que acrescentam/retiram zeros à esquerda (UPC-A x EAN-13) */
+        if (/^\d+$/.test(a) && /^\d+$/.test(b)) {
+            return a.replace(/^0+/, "") === b.replace(/^0+/, "");
+        }
+
+        return false;
+
+    }
+
+    if (botaoCamera) {
+
+        botaoCamera.addEventListener("click", function () {
+
+            window.GestokScanner.abrir({
+
+                aoLer: function (codigo) {
+
+                    var achados = produtos().filter(function (p) {
+                        return mesmoCodigo(p.codigo, codigo);
+                    });
+
+                    if (achados.length) {
+
+                        escolher(achados[0].id);
+
+                        return;
+
+                    }
+
+                    /* não achou pelo código: deixa o valor no campo e mostra a busca (ou "nenhum produto") */
+                    campo.value = codigo;
+
+                    rapidoTermo = codigo;
+
+                    rapidoIdx = 0;
+
+                    desenharRapido();
+
+                }
+
+            });
+
+        });
+
+    }
 
     var rotulo = document.querySelector('label[for="' + cfg.selectId + '"]');
 
@@ -971,7 +1037,8 @@
             inputId: "produtoBusca",
             placeholder: "Buscar produto por nome ou código...",
             titulo: "Selecionar produto",
-            permitirTodos: false
+            permitirTodos: false,
+            camera: true
         },
         {
             selectId: "produtoFiltro",

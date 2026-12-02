@@ -159,6 +159,15 @@ self.addEventListener("fetch", function (evento) {
 
     }
 
+    /* Leitor de código de barras (versão fixa; só é baixado se o navegador não tiver leitor próprio) */
+    if (url.hostname === "cdn.jsdelivr.net" && url.pathname.indexOf("/npm/@zxing/library@") === 0) {
+
+        evento.respondWith(cacheOuRede(requisicao, CACHE_CDN));
+
+        return;
+
+    }
+
     /* Todo o resto de outros endereços (banco, login, pagamentos...) vai direto */
     if (url.origin !== self.location.origin) {
         return;

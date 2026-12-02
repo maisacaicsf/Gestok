@@ -1,5 +1,24 @@
 # Gestok — Notas de segurança
 
+## Atualização v1.7.2 (auditoria de segurança)
+1. **Senha não é mais guardada no navegador** (`perfil/script.js`). Versões antigas gravavam em `gestok_senha`
+   e `gestok_conta.senha`; o `auth.js` agora apaga isso automaticamente de quem já tinha.
+2. **Assinatura exigida nas regras do Firestore**: escrita em produtos, entradas/saídas, vendas, fornecedores etc.
+   só passa com assinatura `teste_gratis`/`ativa` e não vencida (1 dia de tolerância). Leitura segue liberada.
+   Se `vencimento` não for Timestamp, a regra não bloqueia (falha aberta, para não trancar cliente pagante).
+3. **`acessos`**: a criação agora exige que `codigoLoja` seja o código real da loja (impede reservar chaves
+   alheias) e a atualização não permite trocar `codigoLoja` nem `usuario`.
+4. **Código da loja** gerado com `crypto.getRandomValues` em vez de `Math.random`.
+5. **Hospedagem**: `.zip`, `.rar` e `.lnk` não são mais publicados (e os arquivos soltos foram removidos);
+   adicionados HSTS e Permissions-Policy.
+
+## Ainda pendente (exige Cloud Functions / console)
+- Login por Código + Usuário sem expor `emailAuth` (hoje `acessos` tem leitura pública).
+- Validar a assinatura (`x-signature`) do webhook do Mercado Pago na Cloud Function.
+- Firebase App Check, API key restrita aos seus domínios, Authorized domains só com o seu.
+- Início do teste grátis pelo relógio do servidor; CSP (exige remover scripts/estilos inline).
+
+
 ## O que foi corrigido nesta versão
 1. **Assinatura protegida** (`firebase/firestore.rules`): o navegador não consegue mais gravar/alterar
    `assinatura`, `donoUid` nem `codigo` na loja. Na criação, a loja só nasce como teste grátis (até ~45 dias).

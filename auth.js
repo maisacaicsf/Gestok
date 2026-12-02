@@ -16,6 +16,21 @@
 const GESTOK_CONTA = "gestok_conta";
 const GESTOK_SESSAO = "gestok_sessao";
 
+/* SEGURANÇA: remove senhas que versões antigas gravaram no navegador. */
+(function limparSenhaLegadaGestok() {
+    try {
+        localStorage.removeItem("gestok_senha");
+        var bruto = localStorage.getItem(GESTOK_CONTA);
+        if (bruto) {
+            var conta = JSON.parse(bruto);
+            if (conta && Object.prototype.hasOwnProperty.call(conta, "senha")) {
+                delete conta.senha;
+                localStorage.setItem(GESTOK_CONTA, JSON.stringify(conta));
+            }
+        }
+    } catch (e) { }
+})();
+
 /* =========================================
    CONTEXTO CENTRAL DO GESTOK
    -----------------------------------------
@@ -606,12 +621,13 @@ async function gerarCodigoLojaGestok(usuario = "") {
 
     for (let tentativa = 0; tentativa < 50; tentativa++) {
 
+        const sorteio =
+            new Uint32Array(1);
+        window.crypto.getRandomValues(sorteio);
         const codigo =
             String(
-                Math.floor(
-                    1000 +
-                    Math.random() * 9000
-                )
+                1000 +
+                (sorteio[0] % 9000)
             );
 
 

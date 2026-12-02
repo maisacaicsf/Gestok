@@ -1295,9 +1295,11 @@ if (changePassword) {
             const conta =
                 obterContaGestokPerfil();
 
-            if (conta) {
+            /* SEGURANÇA: a senha nunca é guardada no navegador.
+               Quem guarda e protege a senha é o Firebase Auth. */
+            if (conta && "senha" in conta) {
 
-                conta.senha = password;
+                delete conta.senha;
 
                 localStorage.setItem(
                     "gestok_conta",
@@ -1306,7 +1308,7 @@ if (changePassword) {
 
             }
 
-            localStorage.setItem("gestok_senha", password);
+            localStorage.removeItem("gestok_senha");
 
             if (atualInput) {
                 atualInput.value = "";
