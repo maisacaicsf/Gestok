@@ -120,12 +120,15 @@
 
                     <div class="form-group" id="grupoFornecedor">
                         <label for="fornecedor">Fornecedor</label>
-                        <input type="search" id="buscaFornecedor" list="listaFornecedoresBusca" placeholder="Pesquisar por nome, CNPJ, contato ou cidade..." autocomplete="off">
-                        <datalist id="listaFornecedoresBusca"></datalist>
+                        <div class="categoria-linha">
+                            <input type="search" id="buscaFornecedor" list="listaFornecedoresBusca" placeholder="Pesquisar por nome, CNPJ, contato ou cidade..." autocomplete="off">
+                            <datalist id="listaFornecedoresBusca"></datalist>
+                            <button type="button" class="categoria-botao-nova" id="botaoNovoFornecedor" title="Cadastrar novo fornecedor">+ Novo</button>
+                        </div>
                         <select id="fornecedor" name="fornecedor" aria-label="Fornecedor selecionado">
                             <option value="">Sem fornecedor</option>
                         </select>
-                        <small class="form-hint">Pesquise na lista completa ou <a href="../fornecedores/index.html">cadastre um novo fornecedor</a>.</small>
+                        <small class="form-hint">Pesquise na lista ou clique em <strong>+ Novo</strong> para cadastrar sem sair desta tela.</small>
                     </div>
 
                     <div class="form-group">
@@ -254,6 +257,45 @@
             <div class="categoria-modal-rodape">
                 <button type="button" class="secondary-button" id="botaoFecharCategoria">Cancelar</button>
                 <button type="button" class="primary-button" id="botaoSalvarCategoria">Criar categoria</button>
+            </div>
+        </div>
+    </div>
+
+    <div class="categoria-modal" id="modalFornecedor" hidden>
+        <div class="categoria-modal-caixa" role="dialog" aria-modal="true" aria-labelledby="modalFornecedorTitulo">
+            <h3 id="modalFornecedorTitulo">Novo fornecedor</h3>
+            <p class="categoria-modal-sub">Cadastre sem sair desta tela. Ele já fica selecionado neste produto.</p>
+
+            <label for="novoFornNome">Nome / Razão social *</label>
+            <input type="text" id="novoFornNome" maxlength="120" placeholder="Ex.: Distribuidora Boa Compra" autocomplete="off">
+
+            <div class="forn-modal-grid">
+                <div>
+                    <label for="novoFornDocumento">CNPJ ou CPF</label>
+                    <input type="text" id="novoFornDocumento" inputmode="numeric" placeholder="00.000.000/0000-00" autocomplete="off">
+                </div>
+                <div>
+                    <label for="novoFornContato">Pessoa de contato</label>
+                    <input type="text" id="novoFornContato" maxlength="80" placeholder="Ex.: João (vendedor)" autocomplete="off">
+                </div>
+                <div>
+                    <label for="novoFornTelefone">Telefone / WhatsApp</label>
+                    <input type="text" id="novoFornTelefone" inputmode="tel" placeholder="(00) 00000-0000" autocomplete="off">
+                </div>
+                <div>
+                    <label for="novoFornEmail">E-mail</label>
+                    <input type="email" id="novoFornEmail" maxlength="120" placeholder="contato@fornecedor.com" autocomplete="off">
+                </div>
+            </div>
+
+            <label for="novoFornCidade">Cidade / Endereço</label>
+            <input type="text" id="novoFornCidade" maxlength="150" placeholder="Ex.: Aracaju - SE" autocomplete="off">
+
+            <p class="categoria-msg" id="novoFornMsg" role="alert" hidden></p>
+
+            <div class="categoria-modal-rodape">
+                <button type="button" class="secondary-button" id="botaoCancelarFornecedor">Cancelar</button>
+                <button type="button" class="primary-button" id="botaoSalvarFornecedor">Cadastrar fornecedor</button>
             </div>
         </div>
     </div>

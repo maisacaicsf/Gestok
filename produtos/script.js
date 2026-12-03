@@ -347,11 +347,236 @@ if (buscaFornecedor) {
         });
         campoFornecedor.value = encontrado ? encontrado.id : "";
         if (termo && !encontrado) {
-            alert("Fornecedor não encontrado. Confira a pesquisa ou cadastre um novo fornecedor.");
-            buscaFornecedor.focus();
+            /* se a pessoa está clicando em "+ Novo", não atrapalha com aviso */
+            const botaoNovo = document.getElementById("botaoNovoFornecedor");
+            if (botaoNovo && botaoNovo.dataset.pressionado) { return; }
+            avisarCategoria("Fornecedor não encontrado. Selecione um da lista ou use + Novo para cadastrá-lo.", "aviso");
         }
     });
 }
+
+/* =========================================
+   CADASTRO RÁPIDO DE FORNECEDOR
+   Vale para produto novo e para edição (é a mesma tela).
+   Grava na mesma coleção da tela Fornecedores.
+========================================= */
+
+(function () {
+
+    const modal = document.getElementById("modalFornecedor");
+    const botaoNovo = document.getElementById("botaoNovoFornecedor");
+
+    if (!modal || !botaoNovo) { return; }
+
+    const campos = {
+        nome: document.getElementById("novoFornNome"),
+        documento: document.getElementById("novoFornDocumento"),
+        contato: document.getElementById("novoFornContato"),
+        telefone: document.getElementById("novoFornTelefone"),
+        email: document.getElementById("novoFornEmail"),
+        cidade: document.getElementById("novoFornCidade")
+    };
+
+    const mensagem = document.getElementById("novoFornMsg");
+    const botaoSalvar = document.getElementById("botaoSalvarFornecedor");
+    const botaoCancelar = document.getElementById("botaoCancelarFornecedor");
+
+    let salvando = false;
+
+    function digitos(v) {
+        return String(v || "").replace(/\D/g, "");
+    }
+
+    function normalizar(t) {
+        return String(t || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLocaleLowerCase("pt-BR").replace(/\s+/g, " ").trim();
+    }
+
+    function mascaraDocumento(valor) {
+
+        const d = digitos(valor).slice(0, 14);
+
+        if (d.length <= 11) {
+            return d.replace(/^(\d{3})(\d)/, "$1.$2").replace(/^(\d{3})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1-$2");
+        }
+
+        return d.replace(/^(\d{2})(\d)/, "$1.$2").replace(/^(\d{2})\.(\d{3})(\d)/, "$1.$2.$3").replace(/\.(\d{3})(\d)/, ".$1/$2").replace(/(\d{4})(\d)/, "$1-$2");
+
+    }
+
+    function mascaraTelefone(valor) {
+
+        const d = digitos(valor).slice(0, 11);
+
+        if (!d) { return ""; }
+        if (d.length <= 2) { return "(" + d; }
+        if (d.length <= 6) { return "(" + d.slice(0, 2) + ") " + d.slice(2); }
+        if (d.length <= 10) { return "(" + d.slice(0, 2) + ") " + d.slice(2, 6) + "-" + d.slice(6); }
+
+        return "(" + d.slice(0, 2) + ") " + d.slice(2, 7) + "-" + d.slice(7);
+
+    }
+
+    function mostrarMsg(texto) {
+        mensagem.textContent = texto || "";
+        mensagem.hidden = !texto;
+    }
+
+    function abrir() {
+
+        const digitado = buscaFornecedor ? buscaFornecedor.value.trim() : "";
+
+        Object.keys(campos).forEach(function (k) { campos[k].value = ""; });
+
+        mostrarMsg("");
+
+        /* se a pessoa já digitou um nome na busca que não existe, aproveita */
+        if (digitado && campoFornecedor && !campoFornecedor.value) {
+            campos.nome.value = digitado;
+        }
+
+        modal.hidden = false;
+
+        setTimeout(function () { campos.nome.focus(); }, 30);
+
+    }
+
+    function fechar() {
+        modal.hidden = true;
+        botaoNovo.focus();
+    }
+
+    async function salvar() {
+
+        if (salvando) { return; }
+
+        const nome = campos.nome.value.trim().replace(/\s+/g, " ");
+        const documento = digitos(campos.documento.value);
+        const telefone = digitos(campos.telefone.value);
+        const email = campos.email.value.trim();
+
+        if (!nome) { mostrarMsg("Digite o nome do fornecedor."); campos.nome.focus(); return; }
+
+        if (documento && documento.length !== 11 && documento.length !== 14) {
+            mostrarMsg("Informe um CPF (11 dígitos) ou CNPJ (14 dígitos) completo, ou deixe em branco.");
+            campos.documento.focus();
+            return;
+        }
+
+        if (telefone && telefone.length < 10) {
+            mostrarMsg("Informe o telefone com DDD, ou deixe em branco.");
+            campos.telefone.focus();
+            return;
+        }
+
+        if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+            mostrarMsg("Informe um e-mail válido, ou deixe em branco.");
+            campos.email.focus();
+            return;
+        }
+
+        salvando = true;
+        botaoSalvar.disabled = true;
+        botaoSalvar.textContent = "Salvando...";
+
+        try {
+
+            await fornecedoresProntos;
+
+            const mesmoNome = fornecedoresLista.find(function (f) { return normalizar(f.nome) === normalizar(nome); });
+
+            if (mesmoNome) {
+                mostrarMsg(mesmoNome.ativo === false
+                    ? "Já existe um fornecedor com este nome (inativo). Reative-o na tela de Fornecedores."
+                    : "Já existe um fornecedor com este nome. Use a busca para selecioná-lo.");
+                return;
+            }
+
+            if (documento && fornecedoresLista.some(function (f) { return digitos(f.documento) === documento; })) {
+                mostrarMsg("Já existe um fornecedor com este CNPJ/CPF.");
+                return;
+            }
+
+            const agora = new Date().toISOString();
+
+            const dados = {
+                nome: nome,
+                documento: documento,
+                contato: campos.contato.value.trim(),
+                telefone: telefone,
+                email: email,
+                cidade: campos.cidade.value.trim(),
+                observacoes: "",
+                ativo: true,
+                criadoEm: agora,
+                atualizadoEm: agora
+            };
+
+            const ref = await referenciaProdutosGestok().parent.collection("fornecedores").add(dados);
+
+            fornecedoresLista.push(Object.assign({ id: ref.id }, dados));
+
+            fornecedoresLista.sort(function (a, b) {
+                return String(a.nome || "").localeCompare(String(b.nome || ""), "pt-BR");
+            });
+
+            /* já deixa o novo fornecedor escolhido no produto */
+            popularFornecedores(ref.id);
+
+            modal.hidden = true;
+
+            botaoNovo.focus();
+
+            avisarCategoria("Fornecedor cadastrado e selecionado!", "sucesso");
+
+        } catch (erro) {
+
+            console.error("Erro ao cadastrar fornecedor:", erro);
+
+            mostrarMsg(erro && erro.code === "permission-denied"
+                ? "Sem permissão para cadastrar fornecedores (verifique se o plano está em dia)."
+                : "Não foi possível cadastrar o fornecedor. Tente novamente.");
+
+        } finally {
+
+            salvando = false;
+            botaoSalvar.disabled = false;
+            botaoSalvar.textContent = "Cadastrar fornecedor";
+
+        }
+
+    }
+
+    /* marca o clique no "+ Novo" antes de a busca perder o foco (veja o aviso "não encontrado" acima) */
+    botaoNovo.addEventListener("pointerdown", function () {
+        botaoNovo.dataset.pressionado = "1";
+        setTimeout(function () { delete botaoNovo.dataset.pressionado; }, 800);
+    });
+
+    botaoNovo.addEventListener("click", abrir);
+    botaoSalvar.addEventListener("click", salvar);
+    botaoCancelar.addEventListener("click", fechar);
+
+    campos.documento.addEventListener("input", function () { campos.documento.value = mascaraDocumento(campos.documento.value); });
+    campos.telefone.addEventListener("input", function () { campos.telefone.value = mascaraTelefone(campos.telefone.value); });
+
+    Object.keys(campos).forEach(function (k) {
+        campos[k].addEventListener("keydown", function (e) {
+            if (e.key === "Enter") {
+                e.preventDefault();
+                salvar();
+            }
+        });
+    });
+
+    modal.addEventListener("click", function (e) {
+        if (e.target === modal) { fechar(); }
+    });
+
+    document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape" && !modal.hidden) { fechar(); }
+    });
+
+})();
 
 /* =========================================
    CATEGORIAS DO PRODUTO
@@ -1259,6 +1484,16 @@ form.addEventListener("submit", async function (event) {
             descricao: document.getElementById("descricao").value.trim(),
             dataAtualizacao: new Date().toISOString()
         };
+
+        if (buscaFornecedor && buscaFornecedor.value.trim() && campoFornecedor && !campoFornecedor.value) {
+
+            avisarCategoria("Selecione um fornecedor da lista ou use + Novo para cadastrá-lo (ou limpe o campo).", "erro");
+
+            buscaFornecedor.focus();
+
+            return;
+
+        }
 
         const fornecedorId = campoFornecedor ? campoFornecedor.value : "";
 

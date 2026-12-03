@@ -1485,3 +1485,35 @@ textarea::placeholder {
 #categoriaBlocoCriar[hidden],
 #botaoSalvarCategoria[hidden] { display: none; }
 .categoria-minhas { margin-top: 14px; padding-top: 0; border-top: none; }
+
+
+/* ---------- cadastro rápido de fornecedor ---------- */
+.categoria-linha input[type="search"] { flex: 1; min-width: 0; }
+
+#modalFornecedor .categoria-modal-caixa { max-width: 520px; }
+
+.forn-modal-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 12px; }
+
+#modalFornecedor input {
+    width: 100%;
+    height: 42px;
+    padding: 0 12px;
+    border: 1px solid #dfe4eb;
+    border-radius: 9px;
+    background: #fff;
+    color: #1e293b;
+    font-family: inherit;
+    font-size: 14px;
+    box-sizing: border-box;
+    outline: none;
+}
+
+#modalFornecedor input:focus {
+    border-color: var(--gk-primaria, #2563eb);
+    box-shadow: 0 0 0 3px rgba(var(--gk-primaria-rgb, 37, 99, 235), .15);
+}
+
+@media (max-width: 520px) {
+    .forn-modal-grid { grid-template-columns: 1fr; }
+    #modalFornecedor input { font-size: 16px; } /* evita o zoom automático do iPhone */
+}
