@@ -11,10 +11,11 @@
    Para forçar atualização geral, troque VERSAO.
 ========================================= */
 
-const VERSAO = "gestok-pwa-v5";
+const VERSAO = "gestok-pwa-v6";
 const CACHE_PAGINAS = VERSAO + "-paginas";
 const CACHE_CDN = VERSAO + "-cdn";
-const TEMPO_REDE_MS = 5000;
+const TEMPO_REDE_MS = 5000;        /* demais pedidos do próprio app */
+const TEMPO_NAVEGACAO_MS = 2000;   /* trocar de tela: com sinal fraco, usa a cópia guardada mais cedo */
 
 const PRE_CACHE = [
     "offline.html",
@@ -85,7 +86,7 @@ function comTempo(promessa, ms) {
 }
 
 /* Internet primeiro; se falhar ou demorar, usa a cópia guardada */
-async function redeOuCache(requisicao) {
+async function redeOuCache(requisicao, tempoMs) {
 
     const cache = await caches.open(CACHE_PAGINAS);
 
@@ -101,7 +102,7 @@ async function redeOuCache(requisicao) {
 
     try {
 
-        return await comTempo(rede, TEMPO_REDE_MS);
+        return await comTempo(rede, tempoMs || TEMPO_REDE_MS);
 
     } catch (erro) {
 
@@ -116,6 +117,37 @@ async function redeOuCache(requisicao) {
         return rede; /* sem cópia: espera a rede de verdade */
 
     }
+
+}
+
+/* Arquivos do app (JS, CSS, imagens, fontes): abre NA HORA pela cópia guardada e,
+   em segundo plano, baixa a versão nova para a próxima abertura.
+   Sem cópia ainda (primeiro acesso), espera a internet normalmente. */
+async function cacheEAtualiza(evento, requisicao) {
+
+    const cache = await caches.open(CACHE_PAGINAS);
+
+    const guardada = await cache.match(requisicao);
+
+    const rede = fetch(requisicao).then(function (resposta) {
+
+        if (resposta && resposta.ok) {
+            cache.put(requisicao, resposta.clone());
+        }
+
+        return resposta;
+
+    });
+
+    if (guardada) {
+
+        evento.waitUntil(rede.catch(function () { }));
+
+        return guardada;
+
+    }
+
+    return rede;
 
 }
 
@@ -176,10 +208,21 @@ self.addEventListener("fetch", function (evento) {
     if (requisicao.mode === "navigate") {
 
         evento.respondWith(
-            redeOuCache(requisicao).catch(function () {
+            redeOuCache(requisicao, TEMPO_NAVEGACAO_MS).catch(function () {
                 return caches.match(deRaiz("offline.html"));
             })
         );
+
+        return;
+
+    }
+
+    /* só arquivos estáticos ficam "cópia primeiro"; chamadas de dados continuam "internet primeiro" */
+    const destino = requisicao.destination;
+
+    if (destino === "script" || destino === "style" || destino === "image" || destino === "font") {
+
+        evento.respondWith(cacheEAtualiza(evento, requisicao));
 
         return;
 

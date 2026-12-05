@@ -729,70 +729,98 @@ async function iniciarMonitoramentoMovimentacoesDashboard() {
             );
 
 
-        cancelarMovimentacoesDashboard =
-            referencia.onSnapshot(
-                function (snapshot) {
+        /* Só os últimos 12 meses (o gráfico mostra no máximo 12 e a lista mostra as 5 mais novas).
+           Antes, o painel baixava o histórico inteiro a cada vez que era aberto.
+           O campo "data" foi gravado de dois jeitos (texto ISO e Timestamp, conforme a tela),
+           então são duas buscas juntas; cada uma só enxerga o seu tipo. */
+        const inicioJanela = new Date();
 
-                    const movimentos =
-                        snapshot.docs.map(
-                            function (doc) {
+        inicioJanela.setHours(0, 0, 0, 0);
+        inicioJanela.setDate(1);
+        inicioJanela.setMonth(inicioJanela.getMonth() - 11);
+        inicioJanela.setDate(inicioJanela.getDate() - 1); /* folga de fuso horário */
 
-                                return {
+        const docsTexto = new Map();
+        const docsTimestamp = new Map();
 
-                                    id:
-                                        doc.id,
+        function atualizarMovimentacoesDashboard() {
 
-                                    ...doc.data()
+            const movimentos = [];
 
-                                };
+            docsTexto.forEach(function (item) { movimentos.push(item); });
+            docsTimestamp.forEach(function (item) { movimentos.push(item); });
 
-                            }
-                        );
+            quantidadeMovimentacoesDashboard =
+                movimentos.length;
 
+            atualizarNumeroMovimentacoes();
 
-                    quantidadeMovimentacoesDashboard =
-                        movimentos.length;
-
-
-                    atualizarNumeroMovimentacoes();
-
-
-                    renderizarUltimasMovimentacoesDashboard(
-                        movimentos
-                    );
-
-
-                    console.log(
-                        "Movimentações atualizadas:",
-                        movimentos.length,
-                        "loja:",
-                        lojaId
-                    );
-
-                },
-
-
-                function (erro) {
-
-                    console.error(
-                        "Erro ao monitorar movimentações:",
-                        erro
-                    );
-
-
-                    quantidadeMovimentacoesDashboard =
-                        0;
-
-
-                    atualizarNumeroMovimentacoes();
-
-
-                    renderizarUltimasMovimentacoesDashboard(
-                        []
-                    );
-
-                }
+            renderizarUltimasMovimentacoesDashboard(
+                movimentos
             );
+
+            console.log(
+                "Movimentações atualizadas:",
+                movimentos.length,
+                "loja:",
+                lojaId
+            );
+
+        }
+
+        function aoReceberMovimentacoes(destino) {
+
+            return function (snapshot) {
+
+                destino.clear();
+
+                snapshot.docs.forEach(function (doc) {
+                    destino.set(doc.id, {
+                        id:
+                            doc.id,
+                        ...doc.data()
+                    });
+                });
+
+                atualizarMovimentacoesDashboard();
+
+            };
+
+        }
+
+        function aoErrarMovimentacoes(erro) {
+
+            console.error(
+                "Erro ao monitorar movimentações:",
+                erro
+            );
+
+            atualizarMovimentacoesDashboard();
+
+        }
+
+        const cancelarTexto =
+            referencia
+                .where("data", ">=", inicioJanela.toISOString())
+                .onSnapshot(
+                    aoReceberMovimentacoes(docsTexto),
+                    aoErrarMovimentacoes
+                );
+
+        const cancelarTimestamp =
+            referencia
+                .where("data", ">=", firebase.firestore.Timestamp.fromDate(inicioJanela))
+                .onSnapshot(
+                    aoReceberMovimentacoes(docsTimestamp),
+                    aoErrarMovimentacoes
+                );
+
+        cancelarMovimentacoesDashboard =
+            function () {
+                cancelarTexto();
+                cancelarTimestamp();
+            };
+
 
     } catch (erro) {
 

@@ -598,6 +598,8 @@
 
         configurarMenu();
 
+        criarBarraInferior();
+
     }
 
 
@@ -987,6 +989,212 @@
        sem recarregar a página. */
     window.addEventListener("hashchange", marcarPaginaAtual);
 
+
+    /* =====================================
+       BARRA INFERIOR (celular) - estilo app
+       Início | Produtos | Vendas | Estoque | Menu
+       Só aparece em telas estreitas (CSS) e
+       acompanha a opção marcada no menu lateral.
+    ===================================== */
+
+    function criarBarraInferior() {
+
+        if (document.getElementById("gkAbas")) {
+            return;
+        }
+
+        function svg(caminhos) {
+            return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" ' +
+                'stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + caminhos + '</svg>';
+        }
+
+        const icones = {
+            inicio: svg('<path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/>'),
+            produtos: svg('<path d="M21 8 12 3 3 8v8l9 5 9-5V8z"/><path d="M3 8l9 5 9-5"/><path d="M12 13v8"/>'),
+            vendas: svg('<circle cx="9" cy="20" r="1.5"/><circle cx="18" cy="20" r="1.5"/><path d="M2 3h3l2.7 12.4a1 1 0 0 0 1 .8h9.2a1 1 0 0 0 1-.8L21 7H6"/>'),
+            estoque: svg('<path d="M7 4v14"/><path d="m3 14 4 4 4-4"/><path d="M17 20V6"/><path d="m13 10 4-4 4 4"/>'),
+            menu: svg('<path d="M4 6h16M4 12h16M4 18h16"/>'),
+            entrada: svg('<path d="M12 4v12"/><path d="m6 11 6 6 6-6"/><path d="M5 20h14"/>'),
+            saida: svg('<path d="M12 20V8"/><path d="m6 13 6-6 6 6"/><path d="M5 4h14"/>'),
+            movimentacoes: svg('<path d="M4 8h14"/><path d="m14 4 4 4-4 4"/><path d="M20 16H6"/><path d="m10 12-4 4 4 4"/>'),
+            validade: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>')
+        };
+
+        /* qual aba acende para cada opção do menu lateral */
+        const paginaParaAba = {
+            "dashboard": "inicio",
+            "produtos": "produtos",
+            "produtos-novo": "produtos",
+            "pdv": "vendas",
+            "historico-vendas": "vendas",
+            "entrada": "estoque",
+            "saida": "estoque",
+            "movimentacoes": "estoque",
+            "validade": "estoque"
+        };
+
+        const links = [
+            { id: "inicio", rotulo: "Início", href: urlGestok("sistema/index.html") },
+            { id: "produtos", rotulo: "Produtos", href: urlGestok("produtos/consulta/index.html") },
+            { id: "vendas", rotulo: "Vendas", href: urlGestok("vendas/index.html#pdv") }
+        ];
+
+        const folha = [
+            { id: "entrada", rotulo: "Entrada", href: urlGestok("entrada/index.html") },
+            { id: "saida", rotulo: "Saída", href: urlGestok("saida/index.html") },
+            { id: "movimentacoes", rotulo: "Movimentações", href: urlGestok("movimentacoes/index.html") },
+            { id: "validade", rotulo: "Validade", href: urlGestok("validade/index.html") }
+        ];
+
+        function abaLink(a) {
+            return '<a class="gk-aba" data-aba="' + a.id + '" href="' + a.href + '">' +
+                icones[a.id] + '<span>' + a.rotulo + '</span></a>';
+        }
+
+        const nav = document.createElement("nav");
+
+        nav.className = "gk-abas";
+        nav.id = "gkAbas";
+        nav.setAttribute("aria-label", "Navegação principal");
+
+        nav.innerHTML =
+            abaLink(links[0]) + abaLink(links[1]) + abaLink(links[2]) +
+            '<button type="button" class="gk-aba" data-aba="estoque" aria-haspopup="true" aria-expanded="false">' +
+                icones.estoque + '<span>Estoque</span></button>' +
+            '<button type="button" class="gk-aba" data-aba="menu">' +
+                icones.menu + '<span>Menu</span></button>';
+
+        const fundo = document.createElement("div");
+
+        fundo.className = "gk-abas-fundo";
+        fundo.id = "gkAbasFundo";
+        fundo.hidden = true;
+
+        const painel = document.createElement("div");
+
+        painel.className = "gk-folha";
+        painel.id = "gkFolha";
+        painel.hidden = true;
+        painel.setAttribute("role", "menu");
+        painel.setAttribute("aria-label", "Estoque");
+
+        painel.innerHTML = folha.map(function (a) {
+            return '<a role="menuitem" data-aba="' + a.id + '" href="' + a.href + '">' + icones[a.id] + '<span>' + a.rotulo + '</span></a>';
+        }).join("");
+
+        document.body.appendChild(fundo);
+        document.body.appendChild(painel);
+        document.body.appendChild(nav);
+
+        document.body.classList.add("gk-abas-on");
+
+        const botaoEstoque = nav.querySelector('button[data-aba="estoque"]');
+        const botaoMenu = nav.querySelector('button[data-aba="menu"]');
+
+        function fecharFolha() {
+            painel.hidden = true;
+            fundo.hidden = true;
+            botaoEstoque.setAttribute("aria-expanded", "false");
+        }
+
+        function alternarFolha() {
+
+            const abrir = painel.hidden;
+
+            painel.hidden = !abrir;
+            fundo.hidden = !abrir;
+            botaoEstoque.setAttribute("aria-expanded", abrir ? "true" : "false");
+
+        }
+
+        botaoEstoque.addEventListener("click", alternarFolha);
+        fundo.addEventListener("click", fecharFolha);
+
+        painel.addEventListener("click", function (e) {
+            if (e.target.closest("a")) { fecharFolha(); }
+        });
+
+        document.addEventListener("keydown", function (e) {
+            if (e.key === "Escape") { fecharFolha(); }
+        });
+
+        /* "Menu" abre o menu lateral completo (o mesmo do botão ☰ do topo) */
+        botaoMenu.addEventListener("click", function () {
+
+            fecharFolha();
+
+            const botaoTopo = document.getElementById("menuButton");
+
+            if (botaoTopo) {
+                botaoTopo.click();
+                return;
+            }
+
+            const lateral = document.getElementById("gestokSidebar");
+            const veu = document.getElementById("sidebarOverlay");
+
+            if (lateral) { lateral.classList.add("active"); }
+            if (veu) { veu.classList.add("active"); }
+
+            document.body.style.overflow = "hidden";
+
+        });
+
+        /* acende a aba da página atual, usando o que o menu lateral já marcou */
+        function atualizarAbas() {
+
+            const marcado = document.querySelector("#gestokSidebar .sidebar-nav-item.active");
+
+            const aba = marcado ? (paginaParaAba[marcado.dataset.page] || "") : "";
+
+            nav.querySelectorAll(".gk-aba").forEach(function (el) {
+
+                const ativa = el.dataset.aba === aba;
+
+                el.classList.toggle("ativa", ativa);
+
+                if (el.tagName === "A") {
+                    if (ativa) { el.setAttribute("aria-current", "page"); }
+                    else { el.removeAttribute("aria-current"); }
+                }
+
+            });
+
+            painel.querySelectorAll("a").forEach(function (el) {
+                el.classList.toggle("ativa", marcado && el.dataset.aba === marcado.dataset.page);
+            });
+
+        }
+
+        atualizarAbas();
+
+        window.addEventListener("hashchange", function () {
+            fecharFolha();
+            setTimeout(atualizarAbas, 0);
+        });
+
+        /* teclado aberto no Android: esconde a barra para não sobrar espaço em cima dele */
+        if (window.visualViewport) {
+
+            let alturaMax = window.visualViewport.height;
+            let larguraAnterior = window.innerWidth;
+
+            window.visualViewport.addEventListener("resize", function () {
+
+                if (window.innerWidth !== larguraAnterior) {
+                    larguraAnterior = window.innerWidth;
+                    alturaMax = window.visualViewport.height;
+                }
+
+                alturaMax = Math.max(alturaMax, window.visualViewport.height);
+
+                document.body.classList.toggle("gk-abas-oculta", window.visualViewport.height < alturaMax * 0.75);
+
+            });
+
+        }
+
+    }
 
     /* =====================================
        INICIAR

@@ -684,3 +684,17 @@ body.modo-historico .vend-header-actions{display:none!important}
 @media (max-width: 420px) {
     .vend-extras { grid-template-columns: 1fr; }
 }
+
+/* com a barra inferior do app, o rodapé do PDV (FINALIZAR) fica logo acima dela */
+@media (max-width: 768px) {
+
+    body.gk-abas-on.modo-pdv .vend-direita-rodape {
+        bottom: calc(var(--gk-abas-h, 62px) + env(safe-area-inset-bottom, 0px));
+        padding-bottom: 10px;
+    }
+
+    body.gk-abas-on.gk-abas-oculta.modo-pdv .vend-direita-rodape {
+        bottom: 0;
+    }
+
+}

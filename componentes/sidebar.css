@@ -465,3 +465,160 @@
     }
 
 }
+
+
+/* =========================================
+   BARRA INFERIOR (celular) - estilo app
+========================================= */
+
+.gk-abas,
+.gk-abas-fundo,
+.gk-folha {
+    display: none;
+}
+
+.gk-abas-fundo[hidden],
+.gk-folha[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 768px) {
+
+    :root {
+        --gk-abas-h: 62px;
+    }
+
+    body.gk-abas-on {
+        padding-bottom: calc(var(--gk-abas-h) + env(safe-area-inset-bottom, 0px));
+    }
+
+    .gk-abas {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 900;
+        display: flex;
+        height: calc(var(--gk-abas-h) + env(safe-area-inset-bottom, 0px));
+        padding: 0 4px env(safe-area-inset-bottom, 0px);
+        background: #ffffff;
+        border-top: 1px solid #e5eaf1;
+        box-shadow: 0 -4px 18px rgba(15, 23, 42, .08);
+        box-sizing: border-box;
+    }
+
+    .gk-aba {
+        position: relative;
+        flex: 1;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 3px;
+        padding: 0;
+        border: 0;
+        background: none;
+        color: #64748b;
+        font-family: inherit;
+        font-size: 11px;
+        font-weight: 600;
+        text-decoration: none;
+        cursor: pointer;
+    }
+
+    .gk-aba svg {
+        width: 22px;
+        height: 22px;
+    }
+
+    .gk-aba.ativa {
+        color: var(--gk-primaria, #2563eb);
+    }
+
+    .gk-aba.ativa::before {
+        content: "";
+        position: absolute;
+        top: 0;
+        left: 30%;
+        right: 30%;
+        height: 3px;
+        border-radius: 0 0 3px 3px;
+        background: var(--gk-primaria, #2563eb);
+    }
+
+    .gk-abas-fundo {
+        position: fixed;
+        inset: 0;
+        z-index: 899;
+        display: block;
+        background: rgba(15, 23, 42, .35);
+    }
+
+    .gk-folha {
+        position: fixed;
+        left: 10px;
+        right: 10px;
+        bottom: calc(var(--gk-abas-h) + env(safe-area-inset-bottom, 0px) + 8px);
+        z-index: 901;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 8px;
+        padding: 10px;
+        border-radius: 16px;
+        background: #ffffff;
+        box-shadow: 0 12px 34px rgba(15, 23, 42, .22);
+    }
+
+    .gk-folha a {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        padding: 14px 12px;
+        border-radius: 12px;
+        background: #f4f7fb;
+        color: #1e293b;
+        font-size: 14px;
+        font-weight: 600;
+        text-decoration: none;
+    }
+
+    .gk-folha a svg {
+        flex: none;
+        width: 20px;
+        height: 20px;
+        color: var(--gk-primaria, #2563eb);
+    }
+
+    .gk-folha a.ativa {
+        background: var(--gk-primaria-clara, #eef3fd);
+        color: var(--gk-primaria, #2563eb);
+    }
+
+    /* teclado aberto: a barra sai do caminho */
+    body.gk-abas-oculta .gk-abas {
+        display: none;
+    }
+
+    /* avisos (toasts) ficam acima da barra, não por cima dela */
+    body.gk-abas-on #gestokToastArea {
+        right: 14px;
+        bottom: calc(var(--gk-abas-h) + env(safe-area-inset-bottom, 0px) + 12px);
+    }
+
+}
+
+/* celular deitado: a tela é baixa, então a barra some (o botão ☰ do topo continua) */
+@media (max-width: 932px) and (max-height: 430px) and (orientation: landscape) {
+
+    .gk-abas,
+    .gk-abas-fundo,
+    .gk-folha {
+        display: none !important;
+    }
+
+    body.gk-abas-on {
+        padding-bottom: 0;
+    }
+
+}
