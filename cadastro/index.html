@@ -218,6 +218,133 @@
 
 
             <!-- =====================================
+                 CADASTRO COM GOOGLE
+            ====================================== -->
+
+            <div style="display:flex;align-items:center;gap:10px;margin:16px 0;color:#8a93a6;font-size:12px;">
+                <span style="flex:1;height:1px;background:#e3e8f2;"></span>
+                ou
+                <span style="flex:1;height:1px;background:#e3e8f2;"></span>
+            </div>
+
+            <button
+                type="button"
+                id="btnGoogleCadastro"
+                style="width:100%;display:flex;align-items:center;justify-content:center;gap:10px;background:#fff;color:#1f2937;border:1px solid #d7dee8;"
+            >
+                <img
+                    src="https://www.gstatic.com/firebasejs/ui/2.0.0/images/auth/google.svg"
+                    alt=""
+                    width="18"
+                    height="18"
+                >
+                Criar conta com o Google
+            </button>
+
+            <div
+                id="mensagemGoogleCadastro"
+                class="form-message"
+                hidden
+                style="margin-top:10px;"
+            ></div>
+
+
+            <!-- =====================================
+                 COMPLETAR CADASTRO (DEPOIS DO GOOGLE)
+                 Já autenticado; falta só nome + usuário.
+            ====================================== -->
+
+            <div id="painelCompletarGoogle" hidden>
+
+                <p>
+                    Falta só isso: o nome da sua empresa e
+                    um nome de usuário para você entrar
+                    depois também pelo Código da Loja.
+                </p>
+
+                <label>
+
+                    Nome da empresa
+
+                    <input
+                        id="googleNome"
+                        type="text"
+                        placeholder="Nome da sua empresa"
+                        autocomplete="organization"
+                    >
+
+                </label>
+
+                <label>
+
+                    Nome de usuário
+
+                    <input
+                        id="googleUsuario"
+                        type="text"
+                        placeholder="Ex.: joao"
+                        autocomplete="username"
+                        minlength="3"
+                    >
+
+                </label>
+
+                <div
+                    id="mensagemCompletarGoogle"
+                    class="form-message"
+                    hidden
+                ></div>
+
+                <button
+                    type="button"
+                    id="btnCompletarGoogle"
+                >
+                    Criar minha loja →
+                </button>
+
+            </div>
+
+
+            <!-- =====================================
+                 VERIFICAÇÃO DE E-MAIL
+                 (mostrado em vez do formulário acima
+                 depois que a conta é criada)
+            ====================================== -->
+
+            <div id="painelVerificacao" hidden>
+
+                <p>
+                    Enviamos um link de confirmação para
+                    <strong id="emailVerificacaoTexto"></strong>.
+                    Abra o e-mail (confira também o spam) e
+                    clique no link antes de continuar.
+                </p>
+
+                <div
+                    id="mensagemVerificacao"
+                    class="form-message"
+                    hidden
+                ></div>
+
+                <button
+                    type="button"
+                    id="btnContinuarVerificacao"
+                >
+                    Já verifiquei, continuar →
+                </button>
+
+                <button
+                    type="button"
+                    id="btnReenviarVerificacao"
+                    style="margin-top:8px;background:transparent;border:1px solid #cfe0fb;color:#1e3a6e;"
+                >
+                    Reenviar e-mail
+                </button>
+
+            </div>
+
+
+            <!-- =====================================
                  LOGIN
             ====================================== -->
 

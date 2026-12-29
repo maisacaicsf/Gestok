@@ -1,5 +1,25 @@
 # Gestok — Notas de segurança
 
+## Atualização v1.7.3 (e-mail verificado antes do teste grátis)
+1. **Cadastro em duas etapas** (`auth.js`): `criarContaGestok()` agora só cria o usuário no
+   Firebase Auth, envia o e-mail de verificação e salva nome/usuário em
+   `pendentesCadastro/{uid}`. A loja/teste grátis só nasce em `finalizarCadastroGestok()`,
+   chamada depois que o link do e-mail é confirmado (`verificarEmailVerificadoGestok()`).
+   Isso dificulta multiplicar testes grátis com e-mails descartáveis que ninguém abre.
+2. **Regra do Firestore**: `lojas/{lojaId}` só aceita `create` com
+   `request.auth.token.email_verified == true`. Não afeta lojas já existentes (não é
+   retroativo) nem exige nada de quem faz login numa loja já criada.
+3. **Nova coleção `pendentesCadastro`**: cada usuário só lê/escreve o próprio documento
+   (`request.auth.uid == uid`); é apagado assim que a loja é criada.
+4. **Front-end** (`cadastro/`): depois de criar a conta, mostra uma tela pedindo para
+   confirmar o e-mail, com botões "Reenviar e-mail" (cooldown de 60s) e "Já verifiquei,
+   continuar". Se a pessoa recarregar a página antes de terminar, o cadastro pendente é
+   retomado automaticamente (via `onAuthStateChanged` + `pendentesCadastro`).
+5. **Limitação conhecida**: isso não impede contas via Gmail com "+" ou pontos
+   (`fulano+1@gmail.com`), nem várias contas de e-mail reais verificadas uma a uma. Reduz
+   o abuso automatizado/preguiçoso; não substitui Firebase App Check nem limite por
+   IP/dispositivo, que seguem na lista de pendências abaixo.
+
 ## Atualização v1.7.2 (auditoria de segurança)
 1. **Senha não é mais guardada no navegador** (`perfil/script.js`). Versões antigas gravavam em `gestok_senha`
    e `gestok_conta.senha`; o `auth.js` agora apaga isso automaticamente de quem já tinha.

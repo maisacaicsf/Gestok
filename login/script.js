@@ -1025,5 +1025,137 @@ document.addEventListener(
 
         }
 
+
+        /* =====================================
+           LOGIN COM GOOGLE
+        ===================================== */
+
+        const btnGoogleLogin =
+            document.getElementById(
+                "btnGoogleLogin"
+            );
+
+        const mensagemGoogle =
+            document.getElementById(
+                "mensagemGoogleLogin"
+            );
+
+        function mostrarMensagemGoogle(
+            texto,
+            erro
+        ) {
+
+            if (!mensagemGoogle) {
+                alert(texto);
+                return;
+            }
+
+            mensagemGoogle.textContent =
+                texto;
+
+            mensagemGoogle.className =
+                erro
+                    ? "form-message error"
+                    : "form-message success";
+
+            mensagemGoogle.hidden =
+                false;
+
+        }
+
+        if (btnGoogleLogin) {
+
+            btnGoogleLogin.addEventListener(
+                "click",
+                async function () {
+
+                    btnGoogleLogin.disabled =
+                        true;
+
+                    try {
+
+                        if (
+                            typeof entrarComGoogleGestok !==
+                            "function"
+                        ) {
+
+                            throw new Error(
+                                "A função entrarComGoogleGestok não foi carregada."
+                            );
+
+                        }
+
+                        const resultado =
+                            await entrarComGoogleGestok();
+
+                        if (!resultado || !resultado.ok) {
+
+                            mostrarMensagemGoogle(
+
+                                resultado?.mensagem ||
+                                    "Não foi possível entrar com o Google.",
+
+                                true
+
+                            );
+
+                            return;
+
+                        }
+
+                        if (resultado.novoCadastro) {
+
+                            /* Conta nova pelo Google: falta
+                               nome da empresa + usuário.
+                               A página de cadastro completa
+                               isso automaticamente ao detectar
+                               que já está autenticado. */
+
+                            window.location.href =
+                                "../cadastro/index.html";
+
+                            return;
+
+                        }
+
+                        mostrarMensagemGoogle(
+                            "Login com Google feito. Entrando...",
+                            false
+                        );
+
+                        setTimeout(
+                            function () {
+
+                                window.location.href =
+                                    "../sistema/index.html";
+
+                            },
+                            800
+                        );
+
+                    } catch (erro) {
+
+                        console.error(
+                            "Erro no login com Google:",
+                            erro
+                        );
+
+                        mostrarMensagemGoogle(
+                            "Não foi possível entrar com o Google.",
+                            true
+                        );
+
+                    } finally {
+
+                        btnGoogleLogin.disabled =
+                            false;
+
+                    }
+
+                }
+            );
+
+        }
+
     }
 );

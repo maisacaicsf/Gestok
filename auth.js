@@ -762,6 +762,14 @@ function assinaturaAtivaGestok(
    CRIAR CONTA
 ========================================= */
 
+/* =========================================
+   ETAPA 1 — CRIAR USUÁRIO + ENVIAR VERIFICAÇÃO
+   -----------------------------------------
+   NÃO cria a loja/teste grátis aqui.
+   A loja só nasce depois que o e-mail for
+   confirmado (ver finalizarCadastroGestok).
+========================================= */
+
 async function criarContaGestok(
 
     nome,
@@ -905,10 +913,6 @@ async function criarContaGestok(
         }
 
 
-        /* =====================================
-           UID REAL DO FIREBASE
-        ===================================== */
-
         const uid =
             usuarioFirebase.uid;
 
@@ -920,15 +924,418 @@ async function criarContaGestok(
 
 
         /* =====================================
-           2. FIRESTORE
+           2. ENVIAR E-MAIL DE VERIFICAÇÃO
+           -----------------------------------
+           Enquanto não for confirmado, a loja
+           (e o teste grátis) não é criada —
+           isso é o que impede multiplicar
+           testes grátis com e-mails descartáveis
+           sem nem precisar acessar a caixa de entrada.
+        ===================================== */
+
+        await usuarioFirebase.sendEmailVerification();
+
+
+        /* =====================================
+           3. GUARDAR OS DADOS PENDENTES
+           -----------------------------------
+           Guardado no Firestore (não só no
+           navegador) para sobreviver a troca de
+           aba/dispositivo enquanto o usuário vai
+           confirmar o e-mail.
         ===================================== */
 
         const db =
             firebase.firestore();
 
+        await db
+            .collection("pendentesCadastro")
+            .doc(uid)
+            .set({
+
+                nome:
+                    nome,
+
+                email:
+                    email,
+
+                usuario:
+                    usuario,
+
+                criadoEm:
+                    firebase.firestore.FieldValue
+                        .serverTimestamp()
+
+            });
+
+
+        return {
+
+            ok: true,
+
+            precisaVerificarEmail:
+                true,
+
+            email:
+                email,
+
+            nome:
+                nome,
+
+            usuario:
+                usuario
+
+        };
+
+
+    } catch (erro) {
+
+        console.error(
+            "Erro ao criar conta Gestok:",
+            erro
+        );
+
 
         /* =====================================
-           3. GERAR CÓDIGO DA LOJA
+           SE ALGO FALHAR DEPOIS DO AUTH,
+           REMOVE O USUÁRIO CRIADO
+        ===================================== */
+
+        if (
+            usuarioFirebase &&
+            usuarioFirebase.uid
+        ) {
+
+            try {
+
+                await usuarioFirebase.delete();
+
+                console.log(
+                    "Usuário Firebase removido após falha."
+                );
+
+            } catch (erroDelete) {
+
+                console.error(
+                    "Não foi possível remover usuário Firebase:",
+                    erroDelete
+                );
+
+            }
+
+        }
+
+
+        return {
+
+            ok: false,
+
+            mensagem:
+                mensagemErroFirebaseGestok(
+                    erro
+                ),
+
+            erro:
+                erro
+
+        };
+
+    }
+
+}
+
+
+/* =========================================
+   REENVIAR E-MAIL DE VERIFICAÇÃO
+   -----------------------------------------
+   Cooldown simples no navegador (60s) só
+   para evitar clique repetido; o Firebase
+   também tem seu próprio limite de envio.
+========================================= */
+
+const GESTOK_REENVIO_VERIFICACAO =
+    "gestok_reenvio_verificacao_em";
+
+async function reenviarVerificacaoEmailGestok() {
+
+    const usuarioFirebase =
+        firebase.auth().currentUser;
+
+    if (!usuarioFirebase) {
+
+        return {
+
+            ok: false,
+
+            mensagem:
+                "Você precisa estar com a conta aberta para reenviar o e-mail."
+
+        };
+
+    }
+
+    try {
+
+        const ultimoEnvio =
+            Number(
+                sessionStorage.getItem(
+                    GESTOK_REENVIO_VERIFICACAO
+                )
+            ) || 0;
+
+        const agora =
+            Date.now();
+
+        if (agora - ultimoEnvio < 60000) {
+
+            return {
+
+                ok: false,
+
+                mensagem:
+                    "Aguarde um pouco antes de pedir um novo e-mail."
+
+            };
+
+        }
+
+        await usuarioFirebase.sendEmailVerification();
+
+        sessionStorage.setItem(
+            GESTOK_REENVIO_VERIFICACAO,
+            String(agora)
+        );
+
+        return {
+
+            ok: true,
+
+            mensagem:
+                "E-mail de verificação reenviado."
+
+        };
+
+    } catch (erro) {
+
+        console.error(
+            "Erro ao reenviar verificação:",
+            erro
+        );
+
+        return {
+
+            ok: false,
+
+            mensagem:
+                mensagemErroFirebaseGestok(erro)
+
+        };
+
+    }
+
+}
+
+
+/* =========================================
+   CONFERIR SE O E-MAIL JÁ FOI VERIFICADO
+   -----------------------------------------
+   Recarrega o usuário do Firebase Auth e, se
+   confirmado, força a atualização do token
+   (necessário para as regras do Firestore
+   enxergarem email_verified = true).
+========================================= */
+
+async function verificarEmailVerificadoGestok() {
+
+    const usuarioFirebase =
+        firebase.auth().currentUser;
+
+    if (!usuarioFirebase) {
+        return false;
+    }
+
+    try {
+
+        await usuarioFirebase.reload();
+
+        if (usuarioFirebase.emailVerified) {
+
+            await usuarioFirebase.getIdToken(true);
+
+            return true;
+
+        }
+
+        return false;
+
+    } catch (erro) {
+
+        console.error(
+            "Erro ao verificar e-mail:",
+            erro
+        );
+
+        return false;
+
+    }
+
+}
+
+
+/* =========================================
+   ETAPA 2 — CRIAR A LOJA (TESTE GRÁTIS)
+   -----------------------------------------
+   Só roda depois do e-mail confirmado.
+   Idempotente: se a loja já existir para
+   este dono, não cria outra (permite clicar
+   "continuar" mais de uma vez sem duplicar).
+========================================= */
+
+/* =========================================
+   CRIAÇÃO DA LOJA (TESTE GRÁTIS)
+   -----------------------------------------
+   Compartilhada entre o cadastro por e-mail
+   (depois do e-mail confirmado) e o cadastro
+   pelo Google (e-mail já vem verificado pelo
+   próprio Google, então pode chamar direto).
+
+   Idempotente: se já existir loja para este
+   dono, não cria outra — devolve a existente.
+========================================= */
+
+async function criarLojaParaUsuarioGestok(
+
+    usuarioFirebase,
+
+    nome,
+
+    usuario
+
+) {
+
+    const uid =
+        usuarioFirebase.uid;
+
+    const db =
+        firebase.firestore();
+
+
+    /* =====================================
+       PEQUENA ESPERA PARA O TOKEN PROPAGAR
+       -----------------------------------
+       Logo após reload()+getIdToken(true) (ou
+       logo após o popup do Google), o Firestore
+       às vezes ainda usa a conexão com o token
+       antigo por uma fração de segundo. Isso
+       evita um "permission-denied" passageiro.
+    ===================================== */
+
+    async function comNovaTentativa(tarefa) {
+
+        try {
+
+            return await tarefa();
+
+        } catch (erro) {
+
+            if (erro?.code !== "permission-denied") {
+                throw erro;
+            }
+
+            await usuarioFirebase.getIdToken(true);
+
+            await new Promise(function (resolve) {
+                setTimeout(resolve, 1200);
+            });
+
+            return await tarefa();
+
+        }
+
+    }
+
+    try {
+
+        /* =====================================
+           JÁ EXISTE LOJA PARA ESTE DONO?
+        ===================================== */
+
+        const lojaExistente =
+            await comNovaTentativa(function () {
+
+                return db
+                    .collection("lojas")
+                    .where("donoUid", "==", uid)
+                    .limit(1)
+                    .get();
+
+            });
+
+        if (!lojaExistente.empty) {
+
+            const lojaDoc =
+                lojaExistente.docs[0];
+
+            await db
+                .collection("pendentesCadastro")
+                .doc(uid)
+                .delete()
+                .catch(function () {});
+
+            return {
+
+                ok: true,
+
+                jaExistia:
+                    true,
+
+                lojaId:
+                    lojaDoc.id
+
+            };
+
+        }
+
+        nome =
+            String(nome || "").trim();
+
+        usuario =
+            String(usuario || "")
+                .trim()
+                .toLowerCase();
+
+        if (!nome) {
+
+            return {
+
+                ok: false,
+
+                mensagem:
+                    "Digite o nome da empresa."
+
+            };
+
+        }
+
+        if (!usuario) {
+
+            return {
+
+                ok: false,
+
+                mensagem:
+                    "Digite um nome de usuário."
+
+            };
+
+        }
+
+        const email =
+            usuarioFirebase.email;
+
+
+        /* =====================================
+           GERAR CÓDIGO DA LOJA
         ===================================== */
 
         const codigoLoja =
@@ -936,7 +1343,7 @@ async function criarContaGestok(
 
 
         /* =====================================
-           4. CRIAR DOCUMENTO DA LOJA
+           CRIAR DOCUMENTO DA LOJA
         ===================================== */
 
         const lojaRef =
@@ -958,52 +1365,56 @@ async function criarContaGestok(
             vencimentoTeste.getDate() + 30
         );
 
-        await lojaRef.set({
+        await comNovaTentativa(function () {
 
-            nome:
-                nome,
+            return lojaRef.set({
 
-            codigo:
-                codigoLoja,
+                nome:
+                    nome,
 
-            donoUid:
-                uid,
+                codigo:
+                    codigoLoja,
 
-            email:
-                email,
+                donoUid:
+                    uid,
 
-            criadaEm:
-                agora,
+                email:
+                    email,
 
-            assinatura: {
+                criadaEm:
+                    agora,
 
-                plano:
-                    "Gestok",
+                assinatura: {
 
-                valor:
-                    30,
+                    plano:
+                        "Gestok",
 
-                dias:
-                    30,
+                    valor:
+                        30,
 
-                tipo:
-                    "teste_gratis",
+                    dias:
+                        30,
 
-                inicio:
-                    inicioTeste,
+                    tipo:
+                        "teste_gratis",
 
-                vencimento:
-                    vencimentoTeste,
+                    inicio:
+                        inicioTeste,
 
-                status:
-                    "teste_gratis",
+                    vencimento:
+                        vencimentoTeste,
 
-                pagamento:
-                    "gratis"
+                    status:
+                        "teste_gratis",
 
-            }
+                    pagamento:
+                        "gratis"
 
-});
+                }
+
+            });
+
+        });
 
 
         console.log(
@@ -1013,7 +1424,7 @@ async function criarContaGestok(
 
 
         /* =====================================
-           5. CRIAR USUÁRIO DENTRO DA LOJA
+           CRIAR USUÁRIO DENTRO DA LOJA
         ===================================== */
 
         await lojaRef
@@ -1049,7 +1460,12 @@ async function criarContaGestok(
 
 
         /* =====================================
-           6. CRIAR ÍNDICE DE LOGIN
+           CRIAR ÍNDICE DE LOGIN
+           -----------------------------------
+           Mesmo para quem entra pelo Google,
+           isso mantém o login por Código da
+           Loja + Usuário disponível também
+           (ex.: outro dispositivo sem Google).
         ===================================== */
 
         await db
@@ -1078,7 +1494,7 @@ async function criarContaGestok(
 
 
         /* =====================================
-           7. ESPELHO LOCAL
+           ESPELHO LOCAL
            NÃO É AUTENTICAÇÃO
         ===================================== */
 
@@ -1172,6 +1588,7 @@ async function criarContaGestok(
             })
 
         );
+
         /* =====================================
         DEFINIR CONTEXTO IMEDIATAMENTE
         ===================================== */
@@ -1183,8 +1600,15 @@ async function criarContaGestok(
 
 
         /* =====================================
-           SUCESSO
+           LIMPAR PENDÊNCIA (fluxo por e-mail)
         ===================================== */
+
+        await db
+            .collection("pendentesCadastro")
+            .doc(uid)
+            .delete()
+            .catch(function () {});
+
 
         return {
 
@@ -1202,40 +1626,9 @@ async function criarContaGestok(
     } catch (erro) {
 
         console.error(
-            "Erro ao criar conta Gestok:",
+            "Erro ao criar loja Gestok:",
             erro
         );
-
-
-        /* =====================================
-           SE FIRESTORE FALHAR DEPOIS DO AUTH,
-           REMOVE O USUÁRIO CRIADO
-        ===================================== */
-
-        if (
-            usuarioFirebase &&
-            usuarioFirebase.uid
-        ) {
-
-            try {
-
-                await usuarioFirebase.delete();
-
-                console.log(
-                    "Usuário Firebase removido após falha."
-                );
-
-            } catch (erroDelete) {
-
-                console.error(
-                    "Não foi possível remover usuário Firebase:",
-                    erroDelete
-                );
-
-            }
-
-        }
-
 
         return {
 
@@ -1252,6 +1645,421 @@ async function criarContaGestok(
         };
 
     }
+
+}
+
+
+/* =========================================
+   ETAPA 2 (CADASTRO POR E-MAIL) — CRIAR A LOJA
+   -----------------------------------------
+   Só roda depois do e-mail confirmado.
+========================================= */
+
+async function finalizarCadastroGestok(
+
+    nomeParam,
+
+    usuarioParam
+
+) {
+
+    const usuarioFirebase =
+        firebase.auth().currentUser;
+
+    if (!usuarioFirebase) {
+
+        return {
+
+            ok: false,
+
+            mensagem:
+                "Sessão expirada. Faça login novamente para continuar o cadastro."
+
+        };
+
+    }
+
+    const confirmado =
+        await verificarEmailVerificadoGestok();
+
+    if (!confirmado) {
+
+        return {
+
+            ok: false,
+
+            precisaVerificarEmail:
+                true,
+
+            mensagem:
+                "Confirme o link enviado para o seu e-mail antes de continuar."
+
+        };
+
+    }
+
+    const db =
+        firebase.firestore();
+
+    /* =====================================
+       RECUPERAR NOME/USUÁRIO PENDENTES
+       (usa o que veio por parâmetro; se não
+       vier, busca o que foi salvo na etapa 1)
+    ===================================== */
+
+    let nome =
+        String(nomeParam || "").trim();
+
+    let usuario =
+        String(usuarioParam || "")
+            .trim()
+            .toLowerCase();
+
+    if (!nome || !usuario) {
+
+        const pendenteSnap =
+            await db
+                .collection("pendentesCadastro")
+                .doc(usuarioFirebase.uid)
+                .get()
+                .catch(function () {
+                    return null;
+                });
+
+        if (!pendenteSnap || !pendenteSnap.exists) {
+
+            return {
+
+                ok: false,
+
+                mensagem:
+                    "Não encontramos os dados do seu cadastro. Preencha o formulário novamente."
+
+            };
+
+        }
+
+        const pendente =
+            pendenteSnap.data();
+
+        nome =
+            nome || pendente.nome;
+
+        usuario =
+            usuario || pendente.usuario;
+
+    }
+
+    return await criarLojaParaUsuarioGestok(
+        usuarioFirebase,
+        nome,
+        usuario
+    );
+
+}
+
+
+/* =========================================
+   LOGIN / CADASTRO COM O GOOGLE
+   -----------------------------------------
+   O Google já verifica o e-mail, então:
+   - quem já tem loja (donoUid == uid): entra
+     direto, sem Código da Loja/Usuário/senha.
+   - quem é novo: devolve novoCadastro:true
+     para a tela pedir Nome da empresa + Usuário
+     e então chamar concluirCadastroGoogleGestok.
+========================================= */
+
+async function entrarComGoogleGestok() {
+
+    if (
+        typeof firebase === "undefined" ||
+        !firebase.auth
+    ) {
+
+        return {
+
+            ok: false,
+
+            mensagem:
+                "Firebase não foi carregado corretamente."
+
+        };
+
+    }
+
+    try {
+
+        const provedor =
+            new firebase.auth.GoogleAuthProvider();
+
+        const resultado =
+            await firebase
+                .auth()
+                .signInWithPopup(provedor);
+
+        const usuarioFirebase =
+            resultado.user;
+
+        if (!usuarioFirebase) {
+
+            return {
+
+                ok: false,
+
+                mensagem:
+                    "Não foi possível autenticar com o Google."
+
+            };
+
+        }
+
+        const uid =
+            usuarioFirebase.uid;
+
+        const db =
+            firebase.firestore();
+
+
+        /* =====================================
+           JÁ TEM LOJA? (conta antiga)
+        ===================================== */
+
+        const lojaSnap =
+            await db
+                .collection("lojas")
+                .where("donoUid", "==", uid)
+                .limit(1)
+                .get();
+
+        if (lojaSnap.empty) {
+
+            /* =================================
+               CONTA NOVA — FALTA NOME + USUÁRIO
+               Fica autenticado; a tela seguinte
+               chama concluirCadastroGoogleGestok.
+            ================================= */
+
+            const emailLocal =
+                String(usuarioFirebase.email || "")
+                    .split("@")[0]
+                    .toLowerCase()
+                    .replace(/[^a-z0-9._-]/g, "")
+                    .slice(0, 20) || "usuario";
+
+            return {
+
+                ok: true,
+
+                novoCadastro:
+                    true,
+
+                email:
+                    usuarioFirebase.email,
+
+                nomeSugerido:
+                    usuarioFirebase.displayName || "",
+
+                usuarioSugerido:
+                    emailLocal
+
+            };
+
+        }
+
+
+        /* =====================================
+           CONTA EXISTENTE — MONTAR CONTEXTO
+        ===================================== */
+
+        const lojaDoc =
+            lojaSnap.docs[0];
+
+        const loja =
+            lojaDoc.data();
+
+        const usuarioDocSnap =
+            await lojaDoc.ref
+                .collection("usuarios")
+                .doc(uid)
+                .get();
+
+        const usuarioDoc =
+            usuarioDocSnap.exists
+                ? usuarioDocSnap.data()
+                : {};
+
+        const conta = {
+
+            firebaseUid:
+                uid,
+
+            lojaId:
+                lojaDoc.id,
+
+            nome:
+                loja.nome || "",
+
+            email:
+                usuarioFirebase.email || "",
+
+            usuario:
+                usuarioDoc.usuario || "",
+
+            codigoLoja:
+                loja.codigo || "",
+
+            assinatura:
+                normalizarAssinaturaGestok(loja.assinatura) || {
+
+                    plano:
+                        "Gestok",
+
+                    valor:
+                        30,
+
+                    dias:
+                        30,
+
+                    inicio:
+                        null,
+
+                    vencimento:
+                        null,
+
+                    status:
+                        "aguardando_pagamento",
+
+                    pagamento:
+                        "pendente"
+
+                }
+
+        };
+
+        localStorage.setItem(
+
+            GESTOK_CONTA,
+
+            JSON.stringify(conta)
+
+        );
+
+        localStorage.setItem(
+
+            GESTOK_SESSAO,
+
+            JSON.stringify({
+
+                logado:
+                    true,
+
+                firebaseUid:
+                    uid,
+
+                lojaId:
+                    lojaDoc.id,
+
+                codigoLoja:
+                    conta.codigoLoja,
+
+                usuario:
+                    conta.usuario,
+
+                loginEm:
+                    new Date().toISOString()
+
+            })
+
+        );
+
+        definirContextoGestok(
+            usuarioFirebase,
+            conta
+        );
+
+        await precarregrarDashboardGestok(
+            conta.lojaId
+        );
+
+        return {
+
+            ok: true,
+
+            novoCadastro:
+                false,
+
+            conta:
+                conta,
+
+            usuario:
+                usuarioFirebase
+
+        };
+
+    } catch (erro) {
+
+        console.error(
+            "Erro ao entrar com Google:",
+            erro
+        );
+
+        return {
+
+            ok: false,
+
+            mensagem:
+                mensagemErroFirebaseGestok(
+                    erro
+                ),
+
+            erro:
+                erro
+
+        };
+
+    }
+
+}
+
+
+/* =========================================
+   FINALIZAR O CADASTRO DEPOIS DO GOOGLE
+   -----------------------------------------
+   Chamada pela tela de "Nome da empresa +
+   Usuário" exibida quando entrarComGoogleGestok
+   devolve novoCadastro:true.
+========================================= */
+
+async function concluirCadastroGoogleGestok(
+
+    nome,
+
+    usuario
+
+) {
+
+    const usuarioFirebase =
+        firebase.auth().currentUser;
+
+    if (!usuarioFirebase) {
+
+        return {
+
+            ok: false,
+
+            mensagem:
+                "Sessão expirada. Entre com o Google novamente."
+
+        };
+
+    }
+
+    return await criarLojaParaUsuarioGestok(
+        usuarioFirebase,
+        nome,
+        usuario
+    );
 
 }
 
@@ -2102,13 +2910,25 @@ function mensagemErroFirebaseGestok(
             "Falha de conexão com o Firebase.",
 
         "auth/operation-not-allowed":
-            "O método de login por e-mail e senha não está habilitado no Firebase.",
+            "Esse método de login não está habilitado no Firebase (confira em Authentication → Sign-in method).",
 
         "permission-denied":
             "O Firebase bloqueou o acesso ao Firestore pelas regras de segurança.",
 
         "failed-precondition":
-            "O Firebase recusou a operação por uma condição não atendida."
+            "O Firebase recusou a operação por uma condição não atendida.",
+
+        "auth/account-exists-with-different-credential":
+            "Já existe uma conta Gestok com este e-mail, criada com senha. Entre com Código da Loja + Usuário e senha, ou avise o suporte.",
+
+        "auth/popup-closed-by-user":
+            "A janela de login do Google foi fechada antes de terminar.",
+
+        "auth/cancelled-popup-request":
+            "Outra janela de login já estava aberta.",
+
+        "auth/popup-blocked":
+            "O navegador bloqueou a janela de login do Google. Permita pop-ups para este site e tente novamente."
 
     };
 

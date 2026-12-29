@@ -47,6 +47,13 @@ service cloud.firestore {
       allow create, update, delete: if isAdmin();
     }
 
+    // Dados temporários entre "criei a conta" e "confirmei o e-mail".
+    // Só o próprio dono (já autenticado) lê/escreve/apaga o seu documento;
+    // nada aqui depende de email_verified pois é criado ANTES da verificação.
+    match /pendentesCadastro/{uid} {
+      allow read, write: if request.auth != null && request.auth.uid == uid;
+    }
+
     // Resolver mínimo para o login Código da Loja + Usuário.
     // Contém apenas identificadores de acesso e o e-mail técnico do Firebase Auth.
     match /acessos/{chave} {
@@ -86,7 +93,11 @@ service cloud.firestore {
       // Na criação, a loja só pode nascer com TESTE GRÁTIS (no máximo ~45 dias,
       // com folga para diferença de relógio). Assinatura "ativa" só o servidor
       // (Cloud Functions / Admin SDK) consegue gravar.
+      // E-mail precisa estar verificado (request.auth.token.email_verified) para nascer uma
+      // loja/teste grátis: impede multiplicar testes grátis com e-mails descartáveis que
+      // nunca são abertos. Não afeta lojas já existentes (verificação não é retroativa).
       allow create: if request.auth != null
+        && request.auth.token.email_verified == true
         && request.resource.data.donoUid == request.auth.uid
         && request.resource.data.assinatura.status == 'teste_gratis'
         && request.resource.data.assinatura.pagamento == 'gratis'
